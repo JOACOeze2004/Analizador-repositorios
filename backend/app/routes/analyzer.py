@@ -5,6 +5,9 @@ from app.services.github_service import GithubService
 from app.services.analyzer_service import AnalyzerService
 from config import Config
 from concurrent.futures import ThreadPoolExecutor
+import json
+from flask import Response, stream_with_context
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 analyzer_bp = Blueprint('analyzer', __name__)
 
@@ -17,6 +20,9 @@ ERROR_NOT_FOUND = 404
 ERROR_BAD_GATEWAY = 502
 OK_RESPONSE = 200
 
+
+def emit(event, data):
+    return json.dumps({'event': event, 'data': data}) + '\n'
 
 def get_repo_url(request):
     data = request.get_json() 
@@ -149,3 +155,56 @@ def history():
 @analyzer_bp.route('/health', methods=['GET'])
 def health_check():
     return jsonify({'status': 'ok'}), OK_RESPONSE
+
+@analyzer_bp.route('/analyze/stream', methods=['POST'])
+def analyze_stream():
+    repo_url = get_repo_url(request)
+    if not repo_url:
+        return error_response(ERRORS['MISSING_REPO_URL'], ERROR_BAD_REQUEST)
+
+    @stream_with_context
+    def generate():
+        cached = get_cached_analysis(repo_url)
+        if cached:
+            yield emit('done', {'source': 'cache', 'analysis': cached.to_dict()})
+            return
+        try:
+            repo = github_service.get_repo(repo_url)
+            languages = github_service.get_languages(repo)
+            yield emit('section', {'key': 'languages', 'data': languages})
+
+            tasks = {
+                'basic_info':   (github_service.get_basic_info, (repo,)),
+                'activity':     (github_service.get_commit_activity, (repo,)),
+                'contributors': (github_service.get_contributors, (repo,)),
+                'issues_prs':   (github_service.get_issues_and_prs, (repo,)),
+                'health':       (github_service.get_health_checklist, (repo,)),
+                'functions':    (analyzer_service.analyze_functions, (repo, languages)),
+            }
+            results = {}
+            with ThreadPoolExecutor() as ex:
+                futures = {ex.submit(fn, *args): key for key, (fn, args) in tasks.items()}
+                for f in as_completed(futures):
+                    key = futures[f]
+                    results[key] = f.result()
+                    yield emit('section', {'key': key, 'data': results[key]})
+
+            score = analyzer_service.calculate_score(
+                contributors=results['contributors'],
+                health=results['health'],
+                issues_prs=results['issues_prs'],
+                functions_summary=results['functions'].get('summary', {}),
+            )
+            metrics = build_metrics(results, languages, score)
+            saved = save_analysis(repo_url, {
+                'metrics': metrics, 'score': score,
+                'repo_full_name': results['basic_info']['full_name'],
+            })
+            yield emit('done', {'source': 'fresh', 'analysis': saved.to_dict()})
+        except ValueError as e:
+            yield emit('error', {'status': 404, 'message': str(e)})
+        except Exception as e:
+            yield emit('error', {'status': 502, 'message': str(e)})
+
+    return Response(generate(), mimetype='application/x-ndjson',
+        headers={'X-Accel-Buffering': 'no', 'Cache-Control': 'no-cache'})
