@@ -4,3 +4,4 @@ __pycache__/
 /backend/instance
 ..env.swp
 /postgres_data
+/backend/venv
