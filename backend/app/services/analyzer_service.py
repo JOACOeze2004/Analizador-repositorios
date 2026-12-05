@@ -182,6 +182,7 @@ class AnalyzerService:
             'functions': functions,
             'summary': summary,
             'files_analyzed': len(files),
+            'blob_base': f'{repo.html_url}/blob/{repo.default_branch}',
         }
 
     # Calcula un score del 0 al 100 

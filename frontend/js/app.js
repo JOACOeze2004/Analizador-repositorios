@@ -59,9 +59,6 @@ const ERRORS = {
 
 let charts = {}
 
-// ============================================================
-// Utilidades
-// ============================================================
 
 function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -136,14 +133,11 @@ async function fetchWithRetry(url, options, retries = 2) {
     }
 }
 
-// Muestra el dashboard pero deja el spinner visible (se oculta en el finally de analyzeRepo)
 function showDashboard() {
     document.getElementById(DASHBOARD_ID).style.display = 'block'
-    // spinner más chico mientras el dashboard se va completando
     document.getElementById(SPINNER_WRAP_ID).style.padding = '1rem'
 }
 
-// ---------- Reset al empezar un análisis nuevo ----------
 function resetDashboard() {
     ['statCommits','statSize','statCpw','statCpm','statContribs',
      'statOpenPRs','statFirstCommit','statLastCommit','statActivityTime',
@@ -157,7 +151,6 @@ function resetDashboard() {
     document.getElementById('scoreNumber').style.color = ''
     document.querySelector('.func-summary').style.display = 'flex'
 
-    // Si la lista de contributors del análisis anterior sigue ahí, volver al canvas
     const list = document.querySelector('.contrib-list')
     if (list) {
         const canvas = document.createElement('canvas')
@@ -366,14 +359,21 @@ function renderFunctions(funcs) {
             return
         }
 
-        fList.innerHTML = visible.map(f => `
-            <div class="func-item">
+        fList.innerHTML = visible.map(f => {
+            const inner = `
                 <div>
                     <div class="fname">${esc(f.name)}</div>
                     <div class="ffile">${esc(f.file)} · línea ${f.line}</div>
                 </div>
-                <span class="func-badge ${f.status}">${f.length} líneas</span>
-            </div>`).join('')
+                <span class="func-badge ${f.status}">${f.length} líneas</span>`
+
+            if (!funcs.blob_base) {
+                return `<div class="func-item">${inner}</div>`
+            }
+            const end = f.line + f.length - 1
+            const href = `${funcs.blob_base}/${encodeURI(f.file)}#L${f.line}-L${end}`
+            return `<a class="func-item" href="${esc(href)}" target="_blank" rel="noopener">${inner}</a>`
+        }).join('')
     }
 
     function setupStats() {

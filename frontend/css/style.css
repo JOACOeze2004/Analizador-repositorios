@@ -570,3 +570,9 @@ footer {
     font-family: 'Space Mono', monospace;
     font-size: 0.78rem;
 }
+a.func-item {
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.15s;
+}
+a.func-item:hover { background: var(--border); }
