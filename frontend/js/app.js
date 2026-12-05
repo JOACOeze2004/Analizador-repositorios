@@ -59,7 +59,6 @@ const ERRORS = {
 
 let charts = {}
 
-
 function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({
         '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -135,11 +134,12 @@ async function fetchWithRetry(url, options, retries = 2) {
 
 function showDashboard() {
     document.getElementById(DASHBOARD_ID).style.display = 'block'
+    // spinner más chico mientras el dashboard se va completando
     document.getElementById(SPINNER_WRAP_ID).style.padding = '1rem'
 }
 
 function resetDashboard() {
-    ['statCommits','statSize','statCpw','statCpm','statContribs',
+    ['statFiles','statSize','statCpw','statCpm','statContribs',
      'statOpenPRs','statFirstCommit','statLastCommit','statActivityTime',
      'statDaysSilent','issueTime','prTime','repoTitle','scoreNumber','scoreLabel',
      FUNC_OK, FUNC_WARN, FUNC_CRIT]
@@ -151,6 +151,7 @@ function resetDashboard() {
     document.getElementById('scoreNumber').style.color = ''
     document.querySelector('.func-summary').style.display = 'flex'
 
+    // Si la lista de contributors del análisis anterior sigue ahí, volver al canvas
     const list = document.querySelector('.contrib-list')
     if (list) {
         const canvas = document.createElement('canvas')
@@ -165,6 +166,7 @@ function renderBasicInfo(b) {
     setText('statSize', b.size_kb > MB_SIZE
         ? `${(b.size_kb / MB_SIZE).toFixed(1)} MB`
         : `${b.size_kb} KB`)
+    setText('statFiles', b.total_files != null ? b.total_files.toLocaleString('es-AR') : '—')
 }
 
 function renderMeta(partial) {
@@ -172,6 +174,7 @@ function renderMeta(partial) {
     const tags = []
 
     if (a) {
+        tags.push(`<span class="tag">🔢 ${a.total_commits.toLocaleString('es-AR')} commits</span>`)
         tags.push(`<span class="tag ${a.is_active ? 'active' : 'inactive'}">${a.is_active ? '⚡ Activo' : '💤 Inactivo'}</span>`)
     }
     if (b) {
@@ -206,7 +209,6 @@ function renderLanguages(langs) {
 }
 
 function renderActivity(a) {
-    setText('statCommits', a.total_commits)
     setText('statCpw', a.commits_per_week_avg)
     setText('statLastCommit', a.last_commit ? new Date(a.last_commit).toLocaleDateString('es-AR') : '—')
     setText('statFirstCommit', a.first_commit ? new Date(a.first_commit).toLocaleDateString('es-AR') : '—')

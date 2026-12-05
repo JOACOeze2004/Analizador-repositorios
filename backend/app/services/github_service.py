@@ -65,6 +65,7 @@ class GithubService:
             'default_branch':repo.default_branch,
             'license':       repo.license.name if repo.license else None,
             'size_kb':       repo.size,
+            'total_files': self.count_files(repo),
         }
     
     def get_languages(self, repo):
@@ -289,6 +290,14 @@ class GithubService:
  
         return result
 
+
+    def count_files(self, repo):
+        try:
+            tree = repo.get_git_tree(repo.default_branch, recursive=True)
+            return sum(1 for item in tree.tree if item.type == 'blob')
+        except GithubException:
+            return None
+    
     def parse_repo_url(self, url):
         url = url.strip().rstrip('/')
         if url.endswith('.git'):
