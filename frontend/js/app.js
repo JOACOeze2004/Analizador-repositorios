@@ -151,7 +151,6 @@ function resetDashboard() {
     document.getElementById('scoreNumber').style.color = ''
     document.querySelector('.func-summary').style.display = 'flex'
 
-    // Si la lista de contributors del análisis anterior sigue ahí, volver al canvas
     const list = document.querySelector('.contrib-list')
     if (list) {
         const canvas = document.createElement('canvas')
@@ -166,6 +165,7 @@ function renderBasicInfo(b) {
     setText('statSize', b.size_kb > MB_SIZE
         ? `${(b.size_kb / MB_SIZE).toFixed(1)} MB`
         : `${b.size_kb} KB`)
+    // Análisis viejos en caché no traen total_files
     setText('statFiles', b.total_files != null ? b.total_files.toLocaleString('es-AR') : '—')
 }
 
@@ -174,7 +174,7 @@ function renderMeta(partial) {
     const tags = []
 
     if (a) {
-        tags.push(`<span class="tag">🔢 ${a.total_commits.toLocaleString('es-AR')} commits</span>`)
+        tags.push(`<span class="tag commits">🔢 ${a.total_commits.toLocaleString('es-AR')} commits</span>`)
         tags.push(`<span class="tag ${a.is_active ? 'active' : 'inactive'}">${a.is_active ? '⚡ Activo' : '💤 Inactivo'}</span>`)
     }
     if (b) {

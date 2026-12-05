@@ -576,3 +576,10 @@ a.func-item {
   transition: background 0.15s;
 }
 a.func-item:hover { background: var(--border); }
+
+.tag.commits {
+  border-color: var(--accent2);
+  color: var(--accent2);
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+}
