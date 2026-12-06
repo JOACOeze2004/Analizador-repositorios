@@ -78,6 +78,8 @@ class GithubService:
             for lang, bytes_ in sorted(raw.items(), key=lambda x: x[1], reverse=True)
         }
     
+    def count_active_days(self, commits):
+        return len({c.commit.author.date.date() for c in commits})
 
     def process_commit_dates(self, commits):
         commits_per_month = defaultdict(int)
@@ -114,23 +116,17 @@ class GithubService:
 
         return first, last, is_active, days_since_last, commits_per_week_avg
     
-    def format_activity_time(self, first, last):
-        first = first if first.tzinfo else first.replace(tzinfo=timezone.utc)
-        last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
-
-        delta = last - first
-        days = delta.days
-        years = days // DAYS_PER_YEAR
-        months = (days % DAYS_PER_YEAR) // DAYS_PER_MONTH
-        remaining_days = days % DAYS_PER_MONTH
+    def format_activity_time(self, active_days):
+        years, rest = divmod(active_days, DAYS_PER_YEAR)
+        months, days = divmod(rest, DAYS_PER_MONTH)
 
         if years >= 1 and months > 0:
-            return f'{years}a {months}m {remaining_days}d'
+            return f'{years}a {months}m {days}d'
         if years >= 1:
-            return f'{years}a {remaining_days}d'        
-        if months > 0 :
-            return f'{months} m {remaining_days} d'
-        return f'{days} días'
+            return f'{years}a {days}d'
+        if months > 0:
+            return f'{months}m {days}d'
+        return f'{active_days} días'
 
     def get_commit_activity(self, repo):
         commits = list(repo.get_commits()[:MAX_COMMITS])
@@ -142,7 +138,8 @@ class GithubService:
 
         first, last, is_active, days_since_last, avg = self.calculate_activity_stats(commits)
 
-        activity_time = self.format_activity_time(first, last)
+        active_days = self.count_active_days(commits)
+        activity_time = self.format_activity_time(active_days)
 
         return {
             'total_commits': len(commits),
@@ -155,6 +152,7 @@ class GithubService:
             'first_commit': first.isoformat(),
             'last_commit': last.isoformat(),
             'activity_time': activity_time,
+            'active_days': active_days,
             'is_active': is_active,
             'days_since_last_commit': days_since_last,
             'commits_per_week_avg': avg,
