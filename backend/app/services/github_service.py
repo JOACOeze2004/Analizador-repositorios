@@ -81,6 +81,10 @@ class GithubService:
     def count_active_days(self, commits):
         return len({c.commit.author.date.date() for c in commits})
 
+    def count_inactive_days(self, first, last, active_days):
+        total_span = (last.date() - first.date()).days + 1
+        return total_span - active_days
+
     def process_commit_dates(self, commits):
         commits_per_month = defaultdict(int)
         commits_by_weekday = defaultdict(int)
@@ -139,6 +143,7 @@ class GithubService:
         first, last, is_active, days_since_last, avg = self.calculate_activity_stats(commits)
 
         active_days = self.count_active_days(commits)
+        inactive_days = self.count_inactive_days(first, last, active_days)
         activity_time = self.format_activity_time(active_days)
 
         return {
@@ -153,6 +158,7 @@ class GithubService:
             'last_commit': last.isoformat(),
             'activity_time': activity_time,
             'active_days': active_days,
+            'inactive_days': inactive_days,
             'is_active': is_active,
             'days_since_last_commit': days_since_last,
             'commits_per_week_avg': avg,
