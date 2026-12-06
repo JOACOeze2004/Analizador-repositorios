@@ -4,6 +4,8 @@ from collections import defaultdict
 from datetime import timedelta
 from config import Config
 import logging
+import time
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +38,10 @@ DAYS_PER_YEAR = 365
 DAYS_PER_MONTH = 30
 MAX_DAYS_PER_MONTH = 31
 MONTHS_PER_YEAR = 12
+
+STATS_RETRIES = 3
+STATS_RETRY_DELAY = 2   
+STATS_TIMEOUT = 10
 
 
 class GithubService:
@@ -81,6 +87,23 @@ class GithubService:
             lang: round((bytes_ / total) * 100, 1)
             for lang, bytes_ in sorted(raw.items(), key=lambda x: x[1], reverse=True)
         }
+
+    def fetch_contributor_stats(self, repo):
+        headers = {'Authorization': f'token {Config.GITHUB_TOKEN}'} if Config.GITHUB_TOKEN else {}
+        url = f'https://api.github.com/repos/{repo.full_name}/stats/contributors'
+
+        for _ in range(STATS_RETRIES):
+            r = requests.get(url, headers=headers, timeout=STATS_TIMEOUT)
+            if r.status_code == 200:
+                return {s['author']['login']: s for s in r.json() if s.get('author')}
+            if r.status_code == 202:
+                time.sleep(STATS_RETRY_DELAY)
+                continue
+            logger.warning('stats/contributors devolvió %s para %s', r.status_code, repo.full_name)
+            return {}
+
+        logger.warning('GitHub sigue calculando las stats de %s', repo.full_name)
+        return {}
     
     def count_active_days(self, commits):
         return len({c.commit.author.date.date() for c in commits})
@@ -214,21 +237,14 @@ class GithubService:
             })
 
         try:
-            import requests as req
-            token = Config.GITHUB_TOKEN
-            headers = {'Authorization': f'token {token}'} if token else {}
-            url = f'https://api.github.com/repos/{repo.full_name}/stats/contributors'
-            r = req.get(url, headers=headers, timeout=5)
-            if r.status_code == 200:
-                stats_map = {s['author']['login']: s for s in r.json()}
-                for c in ranking:
-                    if c['username'] in stats_map:
-                        weeks = stats_map[c['username']]['weeks']
-                        c['additions'] = sum(w['a'] for w in weeks)
-                        c['deletions'] = sum(w['d'] for w in weeks)
+            stats_map = self.fetch_contributor_stats(repo)
+            for c in ranking:
+                s = stats_map.get(c['username'])
+                if s:
+                    c['additions'] = sum(w['a'] for w in s['weeks'])
+                    c['deletions'] = sum(w['d'] for w in s['weeks'])
         except Exception as e:
             logger.warning('No se pudieron obtener las stats de contributors: %s', e)
-
         total_commits = sum(c['commits'] for c in ranking)
         for c in ranking:
             c['ownership_pct'] = round((c['commits'] / total_commits) * 100, 1) if total_commits > 0 else 0
