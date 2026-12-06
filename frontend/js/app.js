@@ -213,7 +213,7 @@ function renderActivity(a) {
     setText('statLastCommit', a.last_commit ? new Date(a.last_commit).toLocaleDateString('es-AR') : '—')
     setText('statFirstCommit', a.first_commit ? new Date(a.first_commit).toLocaleDateString('es-AR') : '—')
     setText('statActivityTime', a.activity_time ?? '—')
-    setText('statDaysSilent', a.inactive_days ?? '—')
+    setText('statDaysSilent', a.inactive_time ?? '—')
 
     const cpm = a.commits_per_month || []
     setText('statCpm', cpm.length > 0 ? (a.total_commits / cpm.length).toFixed(1) : '—')

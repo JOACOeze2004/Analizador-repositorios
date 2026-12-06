@@ -5,6 +5,9 @@ import re
 import lizard
 from github import GithubException
 from concurrent.futures import ThreadPoolExecutor, as_completed
+import logging
+
+logger = logging.getLogger(__name__)
  
 IGNORED_PATHS = {
     'node_modules', 'vendor', 'dist', 'build', 'venv', '.venv', 'tests','test','__tests__','spec','specs'
@@ -143,7 +146,8 @@ class AnalyzerService:
             try:
                 content = repo.get_contents(file_item.path)
                 source_code = content.decoded_content.decode('utf-8', errors='ignore')
-            except:
+            except Exception as e:
+                logger.warning('No se pudo leer %s: %s', file_item.path, e)
                 return []
             return self.analyze_file(source_code, file_item.path)
 

@@ -2,6 +2,10 @@ from github import Github, GithubException
 from datetime import datetime, timezone
 from collections import defaultdict
 from datetime import timedelta
+from config import Config
+import logging
+
+logger = logging.getLogger(__name__)
 
 MAX_COMMITS = 5000
 MAX_CONTRIBUTORS = 50
@@ -145,6 +149,7 @@ class GithubService:
         active_days = self.count_active_days(commits)
         inactive_days = self.count_inactive_days(first, last, active_days)
         activity_time = self.format_activity_time(active_days)
+        inactive_time = self.format_activity_time(inactive_days)
 
         return {
             'total_commits': len(commits),
@@ -159,6 +164,7 @@ class GithubService:
             'activity_time': activity_time,
             'active_days': active_days,
             'inactive_days': inactive_days,
+            'inactive_time': inactive_time,
             'is_active': is_active,
             'days_since_last_commit': days_since_last,
             'commits_per_week_avg': avg,
@@ -220,8 +226,8 @@ class GithubService:
                         weeks = stats_map[c['username']]['weeks']
                         c['additions'] = sum(w['a'] for w in weeks)
                         c['deletions'] = sum(w['d'] for w in weeks)
-        except:
-            pass
+        except Exception as e:
+            logger.warning('No se pudieron obtener las stats de contributors: %s', e)
 
         total_commits = sum(c['commits'] for c in ranking)
         for c in ranking:
